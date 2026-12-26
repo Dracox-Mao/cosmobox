@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#03050b">
+<meta name="format-detection" content="telephone=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>CosmoBox · 宇宙社会学模拟器</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{
+    --gold:#ffc75f; --line:rgba(120,200,255,.18);
+    --safe-t: env(safe-area-inset-top, 0px);
+    --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+    --pad: 12px;
+    --ui-top: 64px; --ui-bottom: 120px;
+    --fs: 1;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#03050b;
+    font-family:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    color:#cfe3ff;user-select:none;-webkit-user-select:none;overscroll-behavior:none;
+    -webkit-text-size-adjust:100%}
+  canvas{display:block;touch-action:none;-webkit-touch-callout:none}
+  #stage{position:fixed;inset:0;overflow:hidden;background:#03050b}
+  .hud{position:fixed;z-index:40;pointer-events:none}
+  #stage{z-index:0}
+  .hud > *{pointer-events:auto}
+  .glass{
+    background:linear-gradient(160deg,rgba(16,22,38,.86),rgba(8,11,20,.92));
+    backdrop-filter:blur(14px) saturate(1.3);
+    -webkit-backdrop-filter:blur(14px) saturate(1.3);
+    border:1px solid var(--line);
+    box-shadow:0 10px 34px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.06);
+  }
+
+  /* ---------- 顶栏 ---------- */
+  #topbar{top:calc(var(--safe-t) + 10px);left:calc(var(--safe-l) + 10px);right:calc(var(--safe-r) + 10px);
+    display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+  #brand{border-radius:16px;padding:7px 13px;display:flex;flex-direction:column;gap:1px;flex:0 0 auto}
+  #brand h1{margin:0;font-size:14px;letter-spacing:.2em;font-weight:800;
+    background:linear-gradient(90deg,#7de3ff,#ffc75f 60%,#ff8ad8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #brand p{margin:0;font-size:9.5px;letter-spacing:.14em;color:#6f8fb0}
+  #clock{border-radius:14px;padding:5px 14px;text-align:center;min-width:150px}
+  #clock .yr{font-size:17px;font-weight:800;letter-spacing:.04em;color:#eaf6ff;text-shadow:0 0 14px rgba(120,220,255,.5);white-space:nowrap}
+  #clock .st{font-size:9.5px;letter-spacing:.18em;color:#7fa3c4}
+  #topright{display:flex;gap:6px;flex-direction:column;align-items:flex-end;flex:0 0 auto}
+  .chip{border-radius:12px;padding:4px 10px;font-size:10.5px;letter-spacing:.06em;color:#9dc2e0;display:flex;gap:8px;align-items:center;white-space:nowrap}
+  .chip b{color:#fff;font-weight:700}
+
+  /* ---------- 底部托盘 ---------- */
+  #shelf-wrap{left:0;right:0;bottom:calc(var(--safe-b) + var(--shelf-b, 12px));z-index:45;
+    display:flex;flex-direction:column;align-items:center;gap:8px;z-index:30;pointer-events:none}
+  #shelf, #panel{pointer-events:auto}
+  #shelf{box-sizing:border-box;max-width:min(calc(100vw - var(--safe-l) - var(--safe-r) - 16px), 720px)}
+  #panel{border-radius:18px;padding:9px 10px;display:none;gap:8px;align-items:stretch;box-sizing:border-box;
+    max-width:min(calc(100vw - var(--safe-l) - var(--safe-r) - 16px), 760px);flex-wrap:wrap;justify-content:center}
+  #panel.open{display:flex;animation:pop .16s ease-out}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  #shelf{border-radius:22px;padding:6px 8px;display:flex;gap:4px;align-items:center}
+  .tool{width:56px;height:58px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    cursor:pointer;color:#8fb4d4;border:1px solid transparent;background:transparent;transition:.15s;font-size:10px;letter-spacing:.03em}
+  .tool span.ic{font-size:19px;line-height:1;filter:grayscale(.35);transition:.15s}
+  .tool:hover{background:rgba(120,200,255,.09);color:#dff2ff}
+  .tool:hover span.ic{filter:none}
+  .tool.active{background:linear-gradient(180deg,rgba(125,227,255,.24),rgba(125,227,255,.08));
+    border-color:rgba(125,227,255,.55);color:#fff;box-shadow:0 0 22px rgba(105,220,255,.35),inset 0 0 12px rgba(105,220,255,.18)}
+  .tool.active span.ic{filter:none}
+  .sep{width:1px;align-self:stretch;min-height:34px;background:linear-gradient(180deg,transparent,rgba(130,200,255,.28),transparent);margin:0 3px}
+  .pbtn{cursor:pointer;border-radius:12px;padding:7px 10px;font-size:11px;line-height:1.3;color:#bcd8ee;border:1px solid rgba(130,200,255,.16);
+    background:rgba(255,255,255,.03);transition:.15s;min-width:72px;text-align:center;font-family:inherit}
+  .pbtn:hover{background:rgba(125,227,255,.12);border-color:rgba(125,227,255,.45);color:#fff}
+  .pbtn.on{background:linear-gradient(180deg,rgba(255,199,95,.22),rgba(255,199,95,.06));border-color:rgba(255,199,95,.6);color:#ffe6b6}
+  .pbtn .sub{display:block;font-size:9px;color:#7194b3;margin-top:2px;letter-spacing:.05em}
+
+  /* ---------- 纪事 ---------- */
+  #logbox{left:calc(var(--safe-l) + 10px);bottom:calc(var(--safe-b) + var(--log-b, 12px));width:min(380px,42vw);z-index:48;
+    min-height:36px;
+    border-radius:16px;overflow:hidden;transition:max-height .18s ease;display:flex;flex-direction:column;
+    max-height:38vh;font-size:11px}
+  #loghead{padding:0;display:flex;align-items:center;justify-content:space-between;gap:6px;
+    border-bottom:1px solid rgba(120,200,255,.12);flex:0 0 auto}
+  #loghead .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 4px 8px 11px;font-size:10.5px;letter-spacing:.14em;color:#8fb4d4;
+    display:flex;align-items:center;gap:5px;cursor:pointer;min-height:34px;box-sizing:border-box}
+  #loghead b{color:var(--gold);letter-spacing:.08em}
+  #loghead .arrow{color:#5d7d9c;font-size:9px;transition:transform .16s}
+  #logbox.min .arrow{transform:rotate(-90deg)}
+  #logExpand{flex:0 0 auto;margin-right:8px;cursor:pointer;font-size:10px;color:#9dd7f5;
+    border:1px solid rgba(125,227,255,.32);background:rgba(125,227,255,.1);border-radius:8px;
+    padding:4px 8px;letter-spacing:.04em;min-height:26px;font-family:inherit;-webkit-appearance:none}
+  #logExpand:active{background:rgba(125,227,255,.24)}
+  #logbody{overflow-y:auto;padding:5px 9px 8px;line-height:1.5;scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;
+    flex:1 1 auto;min-height:44px}
+  #logbody::-webkit-scrollbar{width:4px}
+  #logbody::-webkit-scrollbar-thumb{background:rgba(125,227,255,.25);border-radius:4px}
+  .le{display:flex;gap:5px;padding:2px 0;animation:fadein .4s}
+  @keyframes fadein{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+  .le .t{color:#5d7d9c;flex:0 0 auto;font-variant-numeric:tabular-nums}
+  .le.war{color:#ff9b9b}.le.split{color:#ffd98a}.le.up{color:#8fffe0}
+  .le.cosmic{color:#d8b4ff}.le.die{color:#8fa0b3}.le.peace{color:#9be7ff}
+  /* 收起 = 只剩标题栏；展开 = 按需拉伸 */
+  #logbox.min{max-height:36px;height:auto}
+  #logbox.min #logbody{display:none}
+  #logbox.min #logExpand{display:none}
+  #logbox.big{max-height:min(46vh, calc(100vh - 200px));min-height:140px}
+  #logbox.min.big{max-height:36px}
+
+  /* ---------- 检视卡片 ---------- */
+  #card{position:fixed;z-index:60;right:calc(var(--safe-r) + 10px);top:calc(var(--safe-t) + 96px);
+    width:min(330px,calc(100vw - 20px));border-radius:18px;padding:12px;display:none;flex-direction:column;gap:8px;
+    max-height:calc(100vh - 220px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+  #card.open{display:flex;animation:pop .18s ease-out}
+  #card .hdr{display:flex;gap:9px;align-items:center;padding-right:16px}
+  .flag{width:40px;height:40px;border-radius:10px;flex:0 0 auto;overflow:hidden;
+    border:1px solid rgba(255,255,255,.22);box-shadow:0 0 16px rgba(0,0,0,.5)}
+  .flag canvas{width:100%;height:100%;image-rendering:pixelated}
+  #card h2{margin:0;font-size:14px;font-weight:800;color:#fff;line-height:1.2;word-break:break-all}
+  #card .meta{font-size:10px;color:#89a9c6;letter-spacing:.04em;margin-top:2px}
+  .lvl{font-size:10px;font-weight:900;padding:1px 7px;border-radius:99px;border:1px solid;letter-spacing:.06em;flex:0 0 auto}
+  .row{display:flex;justify-content:space-between;font-size:9.5px;letter-spacing:.08em;color:#7f9fbd;margin-bottom:3px;gap:6px}
+  .row b{color:#e6f4ff;font-family:ui-monospace,monospace;font-size:10px;letter-spacing:0}
+  .bar{height:5px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;position:relative}
+  .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;transition:width .25s}
+  .kv{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .kv div{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);border-radius:9px;padding:4px 8px}
+  .kv .k{font-size:9px;letter-spacing:.12em;color:#6f90ae}
+  .kv .v{font-size:13px;font-weight:800;color:#dff2ff;font-variant-numeric:tabular-nums}
+  .acts{display:flex;gap:8px}
+  .acts button{flex:1;cursor:pointer;border-radius:11px;padding:8px 6px;font-size:11px;font-weight:700;letter-spacing:.04em;
+    border:1px solid rgba(125,227,255,.4);background:rgba(125,227,255,.1);color:#d6f3ff;transition:.15s;font-family:inherit}
+  .acts button:hover{background:rgba(125,227,255,.22)}
+  .acts button.danger{border-color:rgba(255,90,90,.45);background:rgba(255,90,90,.1);color:#ffc2c2}
+  .close-x{position:absolute;right:6px;top:4px;cursor:pointer;color:#6f90ae;font-size:16px;line-height:1;padding:6px;z-index:2}
+  .close-x:hover{color:#fff}
+  #toast{position:fixed;left:50%;top:calc(var(--safe-t) + var(--ui-top));transform:translateX(-50%);z-index:60;
+    display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+  .tt{font-size:11px;padding:6px 14px;border-radius:99px;letter-spacing:.04em;text-align:center;
+    background:rgba(10,16,28,.9);border:1px solid rgba(125,227,255,.35);color:#d8f2ff;animation:tin .3s}
+  @keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  #help{left:calc(var(--safe-l) + 10px);top:calc(var(--safe-t) + 72px);z-index:20;font-size:10px;letter-spacing:.08em;
+    color:#4e6d8a;line-height:1.7;padding:7px 11px;border-radius:12px}
+  #help kbd{color:#9dcee8;font-family:ui-monospace,monospace}
+
+  /* ================= 手机竖屏 ================= */
+  .phone #brand p{display:none}
+  .phone #brand{padding:6px 10px}
+  .phone #brand h1{font-size:12px;letter-spacing:.16em}
+  .phone #clock{padding:4px 10px;min-width:0}
+  .phone #clock .yr{font-size:15px}
+  .phone #clock .st{font-size:9px;letter-spacing:.1em}
+  .phone .chip{font-size:9.5px;padding:3px 8px;letter-spacing:0}
+  .phone #help{display:none}
+  .phone #logbox{left:calc(var(--safe-l) + 8px);right:calc(var(--safe-r) + 8px);width:auto;
+    max-height:28vh;min-height:96px;font-size:10.5px;border-bottom-right-radius:0}
+  .phone #logbox.big{max-height:min(52vh, calc(100vh - 250px));min-height:150px}
+  .phone #loghead .ttl{min-height:36px;font-size:10px}
+  .phone #logExpand{min-height:28px;padding:4px 10px;font-size:10px}
+  .phone #logbody{font-size:10.5px;padding:4px 8px 6px}
+  .phone #shelf-wrap{left:0;right:0;transform:none;bottom:calc(var(--safe-b) + 10px);width:auto;padding:0 8px}
+  .phone #shelf{width:100%;justify-content:space-between;padding:5px 4px;border-radius:20px}
+  .phone .tool{width:auto;flex:1;height:50px;font-size:9.5px;gap:2px;border-radius:12px;min-width:0}
+  .phone #shelf{gap:2px}
+  .phone .tool span.ic{font-size:18px}
+  .phone #panel{width:100%;max-width:100%;gap:6px;padding:8px 6px;border-radius:16px;flex-wrap:wrap}
+  .phone .pbtn{flex:1 1 calc(50% - 6px);min-width:0;padding:8px 6px;font-size:10.5px;border-radius:11px}
+  .phone .sep{display:none}
+  .phone #card{left:calc(var(--safe-l) + 8px);right:calc(var(--safe-r) + 8px);width:auto;
+    top:auto;bottom:calc(var(--safe-b) + 10px);max-height:62vh;border-radius:18px}
+  .phone #toast{top:calc(var(--safe-t) + 58px)}
+  .phone #card .kv{gap:5px}
+  .phone #card h2{font-size:13px}
+
+  /* 平板：介于两者之间 */
+  .tablet #logbox{width:min(380px,42vw);max-height:34vh}
+  .tablet .tool{width:60px;height:60px}
+  .tablet #card{width:min(320px,40vw)}
+
+  /* 极窄屏 */
+  @media (max-width:380px){
+    #brand h1{font-size:11px}
+    #clock .yr{font-size:13.5px}
+    .tool{font-size:9px}
+  }
+  /* 横屏且很矮（手机横放） */
+  @media (max-height:520px){
+    #logbox{max-height:44vh;width:min(280px,32vw)}
+    #card{top:calc(var(--safe-t) + 8px);max-height:calc(100vh - 90px)}
+    .phone #card{top:calc(var(--safe-t) + 8px);bottom:auto;max-height:calc(100vh - 96px);width:min(320px,48vw);left:auto}
+    .tool{height:44px}
+    #shelf-wrap{bottom:calc(var(--safe-b) + 6px)}
+  }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<div class="hud" id="topbar">
+  <div class="glass" id="brand">
+    <h1>COSMOBOX</h1>
+    <p>宇宙社会学沙盒 · 黑暗森林演算</p>
+  </div>
+  <div class="glass" id="clock">
+    <div class="yr" id="yearTxt">第 0 年</div>
+    <div class="st" id="stateTxt">宇宙纪 · 待观测</div>
+  </div>
+  <div id="topright">
+    <div class="glass chip">文明 <b id="civN">0</b> ｜ 消亡 <b id="deadN">0</b></div>
+    <div class="glass chip" id="perfChip">FPS <b id="fps">60</b> ｜ <b id="zoomTxt">1.0×</b></div>
+  </div>
+</div>
+
+<div class="glass hud" id="help">
+  <kbd>滚轮</kbd> 缩放 &nbsp; <kbd>拖拽</kbd> 平移 &nbsp; <kbd>点击</kbd> 检视文明<br>
+  <kbd>空格</kbd> 暂停 &nbsp; <kbd>1-4</kbd> 速度 &nbsp; <kbd>F</kbd> 跟随 &nbsp; <kbd>ESC</kbd> 关闭
+</div>
+
+<div class="hud glass" id="card">
+  <span class="close-x" id="cardClose">✕</span>
+  <div class="hdr">
+    <div class="flag"><canvas id="flagCv" width="80" height="80"></canvas></div>
+    <div style="flex:1;min-width:0">
+      <h2 id="cName">—</h2>
+      <div class="meta" id="cMeta">—</div>
+    </div>
+    <div class="lvl" id="cLvl">I</div>
+  </div>
+  <div class="kv">
+    <div><div class="k">领 土</div><div class="v" id="cTile">0</div></div>
+    <div><div class="k">人 口</div><div class="v" id="cPop">0</div></div>
+    <div><div class="k">能 量</div><div class="v" id="cPow">0</div></div>
+    <div><div class="k">年 龄</div><div class="v" id="cAge">0</div></div>
+  </div>
+  <div>
+    <div class="row"><span>资源富足度 R</span><b id="vR">0</b></div><div class="bar"><i id="bR" style="width:0;background:#ff5f6d"></i></div>
+  </div>
+  <div>
+    <div class="row"><span>探索欲 E</span><b id="vE">0</b></div><div class="bar"><i id="bE" style="width:0;background:#48f2a0"></i></div>
+  </div>
+  <div>
+    <div class="row"><span>猜疑度 B</span><b id="vB">0</b></div><div class="bar"><i id="bB" style="width:0;background:#5b8cff"></i></div>
+  </div>
+  <div>
+    <div class="row"><span>科研速度 Vs</span><b id="vV">0.00</b></div><div class="bar"><i id="bV" style="width:0;background:#7de3ff"></i></div>
+  </div>
+  <div>
+    <div class="row"><span>战争倾向 War</span><b id="vW">0</b></div><div class="bar"><i id="bW" style="width:0;background:#ffb84d"></i></div>
+  </div>
+  <div class="row"><span id="cPol">政体：—</span><b id="cSoc">社会发展 0%</b></div>
+  <div class="acts">
+    <button id="btnFocus">聚焦该文明</button>
+    <button class="danger" id="btnKill">神圣天谴</button>
+  </div>
+</div>
+
+<div class="hud glass" id="logbox">
+  <div id="loghead">
+    <span class="ttl" id="logToggle"><span class="arrow">▶</span><b>宇宙纪事</b> CHRONICLE</span>
+    <button id="logExpand" type="button">展开</button>
+  </div>
+  <div id="logbody"></div>
+</div>
+
+<div class="hud" id="shelf-wrap">
+  <div class="glass" id="panel"></div>
+  <div class="glass" id="shelf">
+    <button class="tool active" data-tab="time"><span class="ic">⏱</span>世界控制</button>
+    <button class="tool" data-tab="spawn"><span class="ic">✳</span>造物神力</button>
+    <button class="tool" data-tab="power"><span class="ic">☄</span>灾变干预</button>
+    <button class="tool" data-tab="view"><span class="ic">◎</span>观察者</button>
+  </div>
+</div>
+
+<div id="toast"></div>
