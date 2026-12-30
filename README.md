@@ -2,6 +2,8 @@
 
 单文件 HTML5 宇宙社会学沙盒模拟游戏（原生 ES6 + Canvas 2D + Tailwind CDN）。
 
+**▶ 在线游玩：https://dracox-mao.github.io/cosmobox/**
+
 ## 玩法
 
 - **128×128 大格 × 3×3 元胞** 的无限宇宙网格，视口可自由缩放/平移。
